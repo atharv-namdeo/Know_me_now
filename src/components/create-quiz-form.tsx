@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, ArrowRight, ClipboardCopy } from 'lucide-react';
+import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, ArrowRight, ClipboardCopy, Edit, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -21,11 +21,14 @@ export function CreateQuizForm() {
   const [newQuestionType, setNewQuestionType] = useState<'multiple-choice' | 'sliding-bar'>('multiple-choice');
   const [options, setOptions] = useState<string[]>(['', '']);
 
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+
   const addQuestion = () => {
     if (newQuestionText.trim() === '') return;
 
     let questionToAdd: Question = {
-      id: `custom-${questions.length + 1}`,
+      id: `custom-${questions.length + 1}-${Date.now()}`,
       text: newQuestionText,
       type: newQuestionType,
     };
@@ -46,9 +49,10 @@ export function CreateQuizForm() {
   };
 
   const addSuggestedQuestion = (question: Question) => {
-    // Ensure suggested questions have unique IDs in the context of this quiz
     const questionWithUniqueId = { ...question, id: `suggested-${question.id}-${Date.now()}` };
-    setQuestions([...questions, questionWithUniqueId]);
+    if (!questions.some(q => q.id === questionWithUniqueId.id)) {
+        setQuestions([...questions, questionWithUniqueId]);
+    }
   }
 
   const removeQuestion = (index: number) => {
@@ -71,10 +75,72 @@ export function CreateQuizForm() {
     }
   };
 
+  const startEditing = (index: number) => {
+    setEditingIndex(index);
+    setEditingQuestion({ ...questions[index] });
+  };
+
+  const cancelEditing = () => {
+    setEditingIndex(null);
+    setEditingQuestion(null);
+  };
+
+  const saveEditing = (index: number) => {
+    if (editingQuestion) {
+      if (editingQuestion.type === 'multiple-choice') {
+        const validOptions = (editingQuestion.options ?? []).map(o => o.trim()).filter(o => o !== '');
+        if (validOptions.length < 2) {
+          // You can show a toast here
+          return;
+        }
+        editingQuestion.options = validOptions;
+      }
+      const newQuestions = [...questions];
+      newQuestions[index] = editingQuestion;
+      setQuestions(newQuestions);
+      cancelEditing();
+    }
+  };
+
+  const handleEditingQuestionChange = (field: keyof Question, value: any) => {
+    if (editingQuestion) {
+      const updatedQuestion = { ...editingQuestion, [field]: value };
+      if (field === 'type') {
+        if (value === 'sliding-bar') {
+          delete updatedQuestion.options;
+        } else if (value === 'multiple-choice' && !updatedQuestion.options) {
+          updatedQuestion.options = ['', ''];
+        }
+      }
+      setEditingQuestion(updatedQuestion);
+    }
+  }
+
+  const handleEditingOptionChange = (optIndex: number, value: string) => {
+    if (editingQuestion && editingQuestion.options) {
+      const newOptions = [...editingQuestion.options];
+      newOptions[optIndex] = value;
+      handleEditingQuestionChange('options', newOptions);
+    }
+  };
+  
+  const addEditingOption = () => {
+    if (editingQuestion && editingQuestion.options) {
+       handleEditingQuestionChange('options', [...editingQuestion.options, '']);
+    }
+  };
+  
+  const removeEditingOption = (optIndex: number) => {
+     if (editingQuestion && editingQuestion.options && editingQuestion.options.length > 2) {
+      const newOptions = editingQuestion.options.filter((_, i) => i !== optIndex);
+      handleEditingQuestionChange('options', newOptions);
+    }
+  };
+
   const createAndShareQuiz = () => {
     if (questions.length === 0) return;
     const quizData = { questions };
-    const base64Quiz = btoa(JSON.stringify(quizData));
+    const base64Quiz = btoa(encodeURIComponent(JSON.stringify(quizData)));
     const url = `${window.location.origin}/quiz?data=${base64Quiz}`;
     navigator.clipboard.writeText(url).then(() => {
       // Here you could show a toast that the link is copied.
@@ -168,34 +234,90 @@ export function CreateQuizForm() {
                 {questions.map((q, index) => (
                   <motion.div
                     key={q.id}
+                    layout
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: -50 }}
                     className="flex flex-col rounded-md border p-4"
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-3">
-                        {q.type === 'multiple-choice' ? <ListChecks className="h-5 w-5 mt-1 text-muted-foreground" /> : <SlidersHorizontal className="h-5 w-5 mt-1 text-muted-foreground" />}
-                        <p className="flex-1">{q.text}</p>
-                      </div>
-                      <Button variant="ghost" size="icon" onClick={() => removeQuestion(index)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                    {q.type === 'multiple-choice' && q.options && (
-                      <div className="mt-3 flex flex-wrap gap-2 pl-8">
-                        {q.options.map(opt => (
-                           <Badge key={opt} variant="secondary">{opt}</Badge>
-                        ))}
-                      </div>
-                    )}
-                     {q.type === 'sliding-bar' && (
-                        <div className="mt-4 flex items-center gap-2 pl-8">
-                            <span className="text-sm text-muted-foreground">0</span>
-                             <div className="h-1 w-full rounded-full bg-muted"></div>
-                             <span className="text-sm text-muted-foreground">100</span>
+                   {editingIndex === index && editingQuestion ? (
+                      <div className="space-y-4">
+                         <Textarea
+                          value={editingQuestion.text}
+                          onChange={(e) => handleEditingQuestionChange('text', e.target.value)}
+                          className="text-base"
+                        />
+                        <Select
+                          value={editingQuestion.type}
+                          onValueChange={(value: any) => handleEditingQuestionChange('type', value)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Question Type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="multiple-choice"><ListChecks className="inline-block mr-2 h-4 w-4" />Multiple Choice</SelectItem>
+                            <SelectItem value="sliding-bar"><SlidersHorizontal className="inline-block mr-2 h-4 w-4" />Sliding Bar</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        {editingQuestion.type === 'multiple-choice' && (
+                          <div className="space-y-2 pt-2">
+                            <Label>Options</Label>
+                            {(editingQuestion.options || []).map((option, optIndex) => (
+                              <div key={optIndex} className="flex items-center gap-2">
+                                <Input
+                                  type="text"
+                                  placeholder={`Option ${optIndex + 1}`}
+                                  value={option}
+                                  onChange={(e) => handleEditingOptionChange(optIndex, e.target.value)}
+                                />
+                                <Button variant="ghost" size="icon" onClick={() => removeEditingOption(optIndex)} disabled={(editingQuestion.options || []).length <= 2}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            ))}
+                            <Button variant="outline" size="sm" onClick={addEditingOption}>
+                              <PlusCircle className="mr-2 h-4 w-4" /> Add Option
+                            </Button>
+                          </div>
+                        )}
+                        <div className="flex justify-end gap-2">
+                          <Button variant="ghost" onClick={cancelEditing}> <X className="mr-2 h-4 w-4" /> Cancel</Button>
+                          <Button onClick={() => saveEditing(index)}> <Check className="mr-2 h-4 w-4" /> Save</Button>
                         </div>
-                    )}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-start gap-3 flex-1 min-w-0">
+                            {q.type === 'multiple-choice' ? <ListChecks className="h-5 w-5 mt-1 text-muted-foreground" /> : <SlidersHorizontal className="h-5 w-5 mt-1 text-muted-foreground" />}
+                            <p className="flex-1 break-words">{q.text}</p>
+                          </div>
+                           <div className="flex items-center">
+                            <Button variant="ghost" size="icon" onClick={() => startEditing(index)}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => removeQuestion(index)}>
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                        {q.type === 'multiple-choice' && q.options && (
+                          <div className="mt-3 flex flex-wrap gap-2 pl-8">
+                            {q.options.map(opt => (
+                              <Badge key={opt} variant="secondary">{opt}</Badge>
+                            ))}
+                          </div>
+                        )}
+                        {q.type === 'sliding-bar' && (
+                            <div className="mt-4 flex items-center gap-2 pl-8">
+                                <span className="text-sm text-muted-foreground">0</span>
+                                <div className="h-1 w-full rounded-full bg-muted"></div>
+                                <span className="text-sm text-muted-foreground">100</span>
+                            </div>
+                        )}
+                      </>
+                   )}
                   </motion.div>
                 ))}
               </CardContent>

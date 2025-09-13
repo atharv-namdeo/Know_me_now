@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ListChecks, SlidersHorizontal } from 'lucide-react';
-import { questions } from '@/lib/questions';
 import { useQuiz } from '@/hooks/use-quiz';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -12,17 +11,46 @@ import { Progress } from '@/components/ui/progress';
 import { MultipleChoiceQuestion } from '@/components/multiple-choice-question';
 import { SlidingBarQuestion } from '@/components/sliding-bar-question';
 import { Skeleton } from './ui/skeleton';
+import { type Question } from '@/lib/types';
 
 export function QuizForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const { answers, setAnswer, isLoaded } = useQuiz();
+  const { answers, setAnswer, isLoaded: answersLoaded } = useQuiz();
+  const [isQuizLoaded, setIsQuizLoaded] = useState(false);
+
+  useEffect(() => {
+    const data = searchParams.get('data');
+    if (data) {
+      try {
+        const decoded = decodeURIComponent(atob(data));
+        const quizData = JSON.parse(decoded);
+        if (quizData.questions) {
+          setQuestions(quizData.questions);
+        }
+      } catch (error) {
+        console.error("Failed to parse quiz data:", error);
+        router.push('/');
+      }
+    } else {
+        router.push('/');
+    }
+  }, [searchParams, router]);
+
+  useEffect(() => {
+    if (answersLoaded && questions.length > 0) {
+      setIsQuizLoaded(true);
+    }
+  }, [answersLoaded, questions]);
 
   const handleNext = () => {
     if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     } else {
-      router.push('/results');
+      const data = searchParams.get('data');
+      router.push(`/results?data=${data}`);
     }
   };
 
@@ -32,7 +60,7 @@ export function QuizForm() {
     }
   };
 
-  if (!isLoaded) {
+  if (!isQuizLoaded) {
     return (
       <Card className="w-full max-w-2xl">
         <CardHeader>

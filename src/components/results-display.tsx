@@ -1,26 +1,46 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuiz } from '@/hooks/use-quiz';
-import { questions } from '@/lib/questions';
 import { getPersonalizedFeedback } from '@/ai/flows/personalized-feedback';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Bot, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { type Question } from '@/lib/types';
 
 export function ResultsDisplay() {
   const router = useRouter();
-  const { answers, clearAnswers, isLoaded } = useQuiz();
+  const searchParams = useSearchParams();
+  const { answers, clearAnswers, isLoaded: answersLoaded } = useQuiz();
   const [feedback, setFeedback] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [questions, setQuestions] = useState<Question[]>([]);
   const { toast } = useToast();
 
+ useEffect(() => {
+    const data = searchParams.get('data');
+    if (data) {
+      try {
+        const decoded = decodeURIComponent(atob(data));
+        const quizData = JSON.parse(decoded);
+        if (quizData.questions) {
+          setQuestions(quizData.questions);
+        }
+      } catch (error) {
+        console.error("Failed to parse quiz data for results:", error);
+        router.push('/');
+      }
+    } else {
+        router.push('/');
+    }
+  }, [searchParams, router]);
+
   useEffect(() => {
-    if (isLoaded) {
+    if (answersLoaded && questions.length > 0) {
       if (Object.keys(answers).length === 0) {
         // No answers, redirect to home
         router.replace('/');
@@ -53,7 +73,7 @@ export function ResultsDisplay() {
 
       fetchFeedback();
     }
-  }, [isLoaded, answers, router, toast]);
+  }, [answersLoaded, answers, questions, router, toast]);
 
   const handleTryAgain = () => {
     clearAnswers();
@@ -72,7 +92,7 @@ export function ResultsDisplay() {
         </CardDescription>
       </CardHeader>
       <CardContent className="min-h-[250px] space-y-4 px-6 py-8">
-        {isLoading ? (
+        {isLoading && questions.length > 0 ? (
           <>
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-full" />
@@ -95,7 +115,7 @@ export function ResultsDisplay() {
       <CardFooter className="flex-col items-center gap-4 border-t px-6 py-4">
         <Button onClick={handleTryAgain} size="lg" className="w-full max-w-xs">
           <RefreshCw className="mr-2 h-4 w-4" />
-          Take Quiz Again
+          Start Over
         </Button>
         <p className="text-xs text-muted-foreground">Note: This is AI-generated advice and not a substitute for professional help.</p>
       </CardFooter>
