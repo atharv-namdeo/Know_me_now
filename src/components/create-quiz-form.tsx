@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, ArrowRight, ClipboardCopy, Edit, Check, X } from 'lucide-react';
+import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, ArrowRight, ClipboardCopy, Edit, Check, X, Share2, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,8 @@ export function CreateQuizForm() {
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  
+  const [quizLink, setQuizLink] = useState<string | null>(null);
 
   const addQuestion = () => {
     if (newQuestionText.trim() === '') return;
@@ -159,21 +161,56 @@ export function CreateQuizForm() {
     const quizData = { questions };
     const base64Quiz = btoa(encodeURIComponent(JSON.stringify(quizData)));
     const url = `${window.location.origin}/quiz?data=${base64Quiz}`;
-    navigator.clipboard.writeText(url).then(() => {
+    setQuizLink(url);
+    copyLink();
+  };
+
+  const copyLink = () => {
+     if (!quizLink) return;
+     navigator.clipboard.writeText(quizLink).then(() => {
       toast({
         title: "Link Copied!",
         description: "The quiz link has been copied to your clipboard.",
       });
-      router.push(`/quiz?data=${base64Quiz}`);
     }, () => {
        toast({
         variant: "destructive",
         title: "Failed to Copy",
         description: "Could not copy the link. Please copy it manually.",
       });
-      router.push(`/quiz?data=${base64Quiz}`);
     });
-  };
+  }
+  
+  if (quizLink) {
+    return (
+      <Card className="w-full max-w-2xl shadow-2xl">
+        <CardHeader className="items-center text-center">
+            <div className="rounded-full bg-primary/10 p-4">
+                <CheckCircle className="h-10 w-10 text-primary" />
+            </div>
+            <CardTitle className="text-3xl font-headline mt-4">Quiz Created Successfully!</CardTitle>
+            <CardDescription>Your quiz is ready to be shared with your friends.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 text-center">
+            <p className="font-semibold">Share this link:</p>
+            <div className="flex items-center gap-2 rounded-lg border bg-muted p-2">
+                <Input readOnly value={quizLink} className="flex-1 border-0 bg-transparent text-base shadow-none focus-visible:ring-0"/>
+                <Button onClick={copyLink}>
+                    <ClipboardCopy className="mr-2 h-4 w-4"/> Copy Link
+                </Button>
+            </div>
+        </CardContent>
+         <CardFooter className="justify-center">
+            <Button variant="outline" onClick={() => {
+                setQuizLink(null);
+                setQuestions([]);
+            }}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Create a New Quiz
+            </Button>
+        </CardFooter>
+      </Card>
+    )
+  }
 
   return (
     <div className="w-full max-w-4xl space-y-8">
@@ -335,7 +372,7 @@ export function CreateQuizForm() {
               </CardContent>
                <CardFooter>
                   <Button onClick={createAndShareQuiz} size="lg" disabled={questions.length === 0}>
-                    <ClipboardCopy className="mr-2 h-5 w-5" />
+                    <Share2 className="mr-2 h-5 w-5" />
                     Finish & Get Share Link
                   </Button>
               </CardFooter>
@@ -365,5 +402,3 @@ export function CreateQuizForm() {
     </div>
   );
 }
-
-    
