@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, Check, X, Share2, CheckCircle, Save } from 'lucide-react';
+import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, Check, X, Share2, CheckCircle, Save, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -257,7 +257,7 @@ export function CreateQuizForm() {
         </CardContent>
          <CardFooter className="flex-col sm:flex-row justify-center gap-2">
             <Button variant="outline" onClick={() => router.push('/')}>
-                <ListChecks className="mr-2 h-4 w-4" /> Go to My Quizzes
+                <Home className="mr-2 h-4 w-4" /> Go to Home
             </Button>
             <Button onClick={() => {
                 setIsQuizCreated(false);
@@ -275,6 +275,11 @@ export function CreateQuizForm() {
 
   return (
     <div className="w-full max-w-4xl space-y-8">
+      <div className="flex justify-start">
+        <Button variant="outline" onClick={() => router.push('/')}>
+          <Home className="mr-2 h-4 w-4" /> Back to Home
+        </Button>
+      </div>
       <Card className="shadow-2xl">
         <CardHeader>
           <CardTitle className="text-3xl font-headline flex items-center gap-2">
