@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { questions as suggestedQuestions } from '@/lib/questions';
 import { type Question } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 export function CreateQuizForm() {
   const router = useRouter();
@@ -163,22 +164,38 @@ export function CreateQuizForm() {
               <CardHeader>
                 <CardTitle>Your Quiz Questions ({questions.length})</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-4">
                 {questions.map((q, index) => (
                   <motion.div
                     key={q.id}
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: -50 }}
-                    className="flex items-center justify-between rounded-md border p-3"
+                    className="flex flex-col rounded-md border p-4"
                   >
-                    <div className="flex items-center gap-3">
-                       {q.type === 'multiple-choice' ? <ListChecks className="h-5 w-5 text-muted-foreground" /> : <SlidersHorizontal className="h-5 w-5 text-muted-foreground" />}
-                      <span>{q.text}</span>
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-start gap-3">
+                        {q.type === 'multiple-choice' ? <ListChecks className="h-5 w-5 mt-1 text-muted-foreground" /> : <SlidersHorizontal className="h-5 w-5 mt-1 text-muted-foreground" />}
+                        <p className="flex-1">{q.text}</p>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={() => removeQuestion(index)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={() => removeQuestion(index)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {q.type === 'multiple-choice' && q.options && (
+                      <div className="mt-3 flex flex-wrap gap-2 pl-8">
+                        {q.options.map(opt => (
+                           <Badge key={opt} variant="secondary">{opt}</Badge>
+                        ))}
+                      </div>
+                    )}
+                     {q.type === 'sliding-bar' && (
+                        <div className="mt-4 flex items-center gap-2 pl-8">
+                            <span className="text-sm text-muted-foreground">0</span>
+                             <div className="h-1 w-full rounded-full bg-muted"></div>
+                             <span className="text-sm text-muted-foreground">100</span>
+                        </div>
+                    )}
                   </motion.div>
                 ))}
               </CardContent>
