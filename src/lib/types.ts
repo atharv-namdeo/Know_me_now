@@ -6,3 +6,10 @@ export type Question = {
 };
 
 export type Answers = Record<string, any>;
+
+export type Quiz = {
+  id: string;
+  title: string;
+  questions: Question[];
+  createdAt: string;
+};

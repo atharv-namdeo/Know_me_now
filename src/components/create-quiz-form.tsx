@@ -1,23 +1,30 @@
 "use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, ArrowRight, ClipboardCopy, Edit, Check, X, Share2, CheckCircle } from 'lucide-react';
+import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, Check, X, Share2, CheckCircle, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { questions as suggestedQuestions } from '@/lib/questions';
-import { type Question } from '@/lib/types';
+import { type Question, type Quiz } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 
 export function CreateQuizForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
+  
+  const [quizzes, setQuizzes] = useLocalStorage<Quiz[]>('quizzes', []);
+  const [quizId, setQuizId] = useState<string | null>(null);
+
+  const [quizTitle, setQuizTitle] = useState('My Feedback Quiz');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [newQuestionText, setNewQuestionText] = useState('');
   const [newQuestionType, setNewQuestionType] = useState<'multiple-choice' | 'sliding-bar'>('multiple-choice');
@@ -26,7 +33,27 @@ export function CreateQuizForm() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   
-  const [quizLink, setQuizLink] = useState<string | null>(null);
+  const [isQuizCreated, setIsQuizCreated] = useState(false);
+  const [quizLink, setQuizLink] = useState('');
+
+  useEffect(() => {
+    const id = searchParams.get('quizId');
+    if (id) {
+      const existingQuiz = quizzes.find(q => q.id === id);
+      if (existingQuiz) {
+        setQuizId(existingQuiz.id);
+        setQuizTitle(existingQuiz.title);
+        setQuestions(existingQuiz.questions);
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Quiz not found",
+          description: "The quiz you are trying to edit does not exist.",
+        });
+        router.push('/create');
+      }
+    }
+  }, [searchParams, quizzes, router, toast]);
 
   const addQuestion = () => {
     if (newQuestionText.trim() === '') return;
@@ -149,7 +176,7 @@ export function CreateQuizForm() {
     }
   };
 
-  const createAndShareQuiz = () => {
+  const saveQuiz = () => {
     if (questions.length === 0) {
       toast({
         variant: "destructive",
@@ -158,19 +185,47 @@ export function CreateQuizForm() {
       });
       return;
     }
+    const newQuiz: Quiz = {
+      id: quizId || `quiz-${Date.now()}`,
+      title: quizTitle || 'My Feedback Quiz',
+      questions,
+      createdAt: new Date().toISOString()
+    };
+    
+    const existingIndex = quizzes.findIndex(q => q.id === newQuiz.id);
+    if (existingIndex !== -1) {
+      const updatedQuizzes = [...quizzes];
+      updatedQuizzes[existingIndex] = newQuiz;
+      setQuizzes(updatedQuizzes);
+    } else {
+      setQuizzes([...quizzes, newQuiz]);
+    }
+
+    toast({
+      title: quizId ? "Quiz Updated!" : "Quiz Saved!",
+      description: "Your quiz has been successfully saved to your list.",
+    });
+
+    return newQuiz.id;
+  };
+
+  const createAndShareQuiz = () => {
+    const newQuizId = saveQuiz();
+    if (!newQuizId) return;
+
     const quizData = { questions };
     const base64Quiz = btoa(encodeURIComponent(JSON.stringify(quizData)));
     const url = `${window.location.origin}/quiz?data=${base64Quiz}`;
     setQuizLink(url);
-    copyLink();
+    setIsQuizCreated(true);
+    copyToClipboard(url, "The quiz link has been copied to your clipboard.");
   };
 
-  const copyLink = () => {
-     if (!quizLink) return;
-     navigator.clipboard.writeText(quizLink).then(() => {
+  const copyToClipboard = (text: string, message: string) => {
+     navigator.clipboard.writeText(text).then(() => {
       toast({
-        title: "Link Copied!",
-        description: "The quiz link has been copied to your clipboard.",
+        title: "Copied!",
+        description: message,
       });
     }, () => {
        toast({
@@ -181,29 +236,35 @@ export function CreateQuizForm() {
     });
   }
   
-  if (quizLink) {
+  if (isQuizCreated) {
     return (
       <Card className="w-full max-w-2xl shadow-2xl">
         <CardHeader className="items-center text-center">
             <div className="rounded-full bg-primary/10 p-4">
                 <CheckCircle className="h-10 w-10 text-primary" />
             </div>
-            <CardTitle className="text-3xl font-headline mt-4">Quiz Created Successfully!</CardTitle>
+            <CardTitle className="text-3xl font-headline mt-4">{quizId ? 'Quiz Updated!' : 'Quiz Created!'}</CardTitle>
             <CardDescription>Your quiz is ready to be shared with your friends.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-center">
             <p className="font-semibold">Share this link:</p>
             <div className="flex items-center gap-2 rounded-lg border bg-muted p-2">
                 <Input readOnly value={quizLink} className="flex-1 border-0 bg-transparent text-base shadow-none focus-visible:ring-0"/>
-                <Button onClick={copyLink}>
-                    <ClipboardCopy className="mr-2 h-4 w-4"/> Copy Link
+                <Button onClick={() => copyToClipboard(quizLink, "The quiz link has been copied to your clipboard.")}>
+                    <Share2 className="mr-2 h-4 w-4"/> Copy Link
                 </Button>
             </div>
         </CardContent>
-         <CardFooter className="justify-center">
-            <Button variant="outline" onClick={() => {
-                setQuizLink(null);
+         <CardFooter className="flex-col sm:flex-row justify-center gap-2">
+            <Button variant="outline" onClick={() => router.push('/')}>
+                <ListChecks className="mr-2 h-4 w-4" /> Go to My Quizzes
+            </Button>
+            <Button onClick={() => {
+                setIsQuizCreated(false);
+                setQuizId(null);
+                setQuizTitle('My Feedback Quiz');
                 setQuestions([]);
+                router.push('/create');
             }}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Create a New Quiz
             </Button>
@@ -218,13 +279,24 @@ export function CreateQuizForm() {
         <CardHeader>
           <CardTitle className="text-3xl font-headline flex items-center gap-2">
             <PlusCircle className="text-primary" />
-            Create Your Quiz
+            {quizId ? "Edit Your Quiz" : "Create Your Quiz"}
           </CardTitle>
           <CardDescription>
-            Add your own questions or choose from our suggestions below.
+            {quizId ? "Edit the title and questions of your quiz." : "Add a title and some questions, or choose from our suggestions below."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="space-y-2">
+             <Label htmlFor="quiz-title" className="text-lg font-semibold">Quiz Title</Label>
+             <Input 
+                id="quiz-title"
+                value={quizTitle}
+                onChange={(e) => setQuizTitle(e.target.value)}
+                placeholder="E.g. How well do you know me?"
+                className="text-lg"
+              />
+          </div>
+
           <div className="space-y-4 rounded-lg border p-4">
             <h3 className="font-semibold">Add a Custom Question</h3>
             <Textarea
@@ -344,7 +416,7 @@ export function CreateQuizForm() {
                           </div>
                            <div className="flex items-center">
                             <Button variant="ghost" size="icon" onClick={() => startEditing(index)}>
-                              <Edit className="h-4 w-4" />
+                              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-pencil h-4 w-4"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                             </Button>
                             <Button variant="ghost" size="icon" onClick={() => removeQuestion(index)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
@@ -370,10 +442,14 @@ export function CreateQuizForm() {
                   </motion.div>
                 ))}
               </CardContent>
-               <CardFooter>
+               <CardFooter className="flex-col sm:flex-row gap-2">
                   <Button onClick={createAndShareQuiz} size="lg" disabled={questions.length === 0}>
                     <Share2 className="mr-2 h-5 w-5" />
-                    Finish & Get Share Link
+                    {quizId ? 'Update & Get Link' : 'Finish & Get Link'}
+                  </Button>
+                   <Button onClick={saveQuiz} size="lg" variant="secondary" disabled={questions.length === 0}>
+                    <Save className="mr-2 h-5 w-5" />
+                    {quizId ? 'Update Quiz' : 'Save Quiz'}
                   </Button>
               </CardFooter>
             </Card>
