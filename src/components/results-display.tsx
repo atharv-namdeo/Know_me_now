@@ -1,123 +1,50 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuiz } from '@/hooks/use-quiz';
-import { getPersonalizedFeedback } from '@/ai/flows/personalized-feedback';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Bot, RefreshCw } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { type Question } from '@/lib/types';
+import { CheckCircle, PlusCircle } from 'lucide-react';
+import Link from 'next/link';
 
 export function ResultsDisplay() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { answers, clearAnswers, isLoaded: answersLoaded } = useQuiz();
-  const [feedback, setFeedback] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const { toast } = useToast();
 
  useEffect(() => {
+    // We still need to make sure there are answers, otherwise this page was accessed directly.
     const data = searchParams.get('data');
-    if (data) {
-      try {
-        const decoded = decodeURIComponent(atob(data));
-        const quizData = JSON.parse(decoded);
-        if (quizData.questions) {
-          setQuestions(quizData.questions);
-        }
-      } catch (error) {
-        console.error("Failed to parse quiz data for results:", error);
-        router.push('/');
-      }
-    } else {
-        router.push('/');
-    }
-  }, [searchParams, router]);
-
-  useEffect(() => {
-    if (answersLoaded && questions.length > 0) {
-      if (Object.keys(answers).length === 0) {
-        // No answers, redirect to home
+    if (!data || (answersLoaded && Object.keys(answers).length === 0)) {
         router.replace('/');
-        return;
-      }
-      
-      const fetchFeedback = async () => {
-        setIsLoading(true);
-        setError('');
-        try {
-          const result = await getPersonalizedFeedback({ answers, questions });
-          if (result.feedback) {
-            setFeedback(result.feedback);
-          } else {
-            throw new Error('No feedback received.');
-          }
-        } catch (e) {
-          console.error(e);
-          const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-          setError('Failed to generate feedback. Please try again.');
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: `Could not generate feedback: ${errorMessage}`,
-          });
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      fetchFeedback();
     }
-  }, [answersLoaded, answers, questions, router, toast]);
+  }, [searchParams, router, answers, answersLoaded]);
 
-  const handleTryAgain = () => {
+  const handleCreateOwnQuiz = () => {
     clearAnswers();
-    router.push('/');
+    router.push('/create');
   };
 
   return (
     <Card className="w-full max-w-2xl shadow-2xl">
       <CardHeader className="text-center">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-          <Bot className="h-8 w-8 text-primary" />
+          <CheckCircle className="h-8 w-8 text-primary" />
         </div>
-        <CardTitle className="text-3xl font-headline">Your Personalized Feedback</CardTitle>
+        <CardTitle className="text-3xl font-headline">Quiz Submitted!</CardTitle>
         <CardDescription>
-          Here's an AI-generated analysis based on your responses.
+          Your responses have been recorded.
         </CardDescription>
       </CardHeader>
-      <CardContent className="min-h-[250px] space-y-4 px-6 py-8">
-        {isLoading && questions.length > 0 ? (
-          <>
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="mt-4 h-4 w-full" />
-            <Skeleton className="h-4 w-3/5" />
-          </>
-        ) : error ? (
-           <div className="text-center text-destructive">
-            <p>{error}</p>
-          </div>
-        ) : (
-          <div className="prose prose-invert max-w-none text-foreground">
-             {feedback.split('\n').map((paragraph, index) => (
-              <p key={index} className="mb-4 last:mb-0">{paragraph}</p>
-            ))}
-          </div>
-        )}
+      <CardContent className="min-h-[100px] flex items-center justify-center">
+         <p className="text-muted-foreground">Thank you for your feedback!</p>
       </CardContent>
       <CardFooter className="flex-col items-center gap-4 border-t px-6 py-4">
-        <Button onClick={handleTryAgain} size="lg" className="w-full max-w-xs">
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Start Over
+        <Button onClick={handleCreateOwnQuiz} size="lg" className="w-full max-w-xs">
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Make Your Own Quiz
         </Button>
-        <p className="text-xs text-muted-foreground">Note: This is AI-generated advice and not a substitute for professional help.</p>
       </CardFooter>
     </Card>
   );
