@@ -205,24 +205,9 @@ export function CreateQuizForm() {
               </div>
             )}
           </div>
-
-          <div className="space-y-4">
-            <h3 className="font-semibold text-lg flex items-center gap-2">
-              <Wand2 className="text-primary" />
-              Suggested Questions
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {suggestedQuestions.slice(0, 6).map((q) => (
-                <Button key={q.id} variant="outline" className="justify-start h-auto py-2" onClick={() => addSuggestedQuestion(q)}>
-                  <PlusCircle className="h-4 w-4 mr-2 shrink-0"/>
-                  <span className="text-left whitespace-normal">{q.text}</span>
-                </Button>
-              ))}
-            </div>
-          </div>
         </CardContent>
       </Card>
-
+      
       <AnimatePresence>
         {questions.length > 0 && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -331,6 +316,25 @@ export function CreateQuizForm() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <Card>
+        <CardHeader>
+          <h3 className="font-semibold text-lg flex items-center gap-2">
+            <Wand2 className="text-primary" />
+            Suggested Questions
+          </h3>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {suggestedQuestions.map((q) => (
+              <Button key={q.id} variant="outline" className="justify-start h-auto py-2" onClick={() => addSuggestedQuestion(q)}>
+                <PlusCircle className="h-4 w-4 mr-2 shrink-0"/>
+                <span className="text-left whitespace-normal">{q.text}</span>
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
