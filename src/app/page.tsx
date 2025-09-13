@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Bot, ArrowRight } from 'lucide-react';
+import { Bot, ArrowRight, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -15,7 +15,7 @@ export default function Home() {
             Welcome to Feedback Flow
           </CardTitle>
           <CardDescription className="mt-2 text-lg">
-            Answer a few questions to get personalized, AI-powered feedback.
+            Create your own quiz to get personalized, AI-powered feedback from your friends.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center">
@@ -23,9 +23,9 @@ export default function Home() {
             Your journey to self-improvement starts here. Let's begin!
           </p>
           <Button asChild className="w-full max-w-xs" size="lg">
-            <Link href="/quiz">
-              Start Quiz
-              <ArrowRight className="ml-2 h-5 w-5" />
+            <Link href="/create">
+              <PlusCircle className="mr-2 h-5 w-5" />
+              Create a New Quiz
             </Link>
           </Button>
         </CardContent>

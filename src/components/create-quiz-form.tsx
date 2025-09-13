@@ -1,0 +1,197 @@
+"use client";
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
+import { PlusCircle, Trash2, Wand2, ListChecks, SlidersHorizontal, ArrowRight, ClipboardCopy } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { questions as suggestedQuestions } from '@/lib/questions';
+import { type Question } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+export function CreateQuizForm() {
+  const router = useRouter();
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [newQuestionText, setNewQuestionText] = useState('');
+  const [newQuestionType, setNewQuestionType] = useState<'multiple-choice' | 'sliding-bar'>('multiple-choice');
+  const [options, setOptions] = useState<string[]>(['', '']);
+
+  const addQuestion = () => {
+    if (newQuestionText.trim() === '') return;
+
+    let questionToAdd: Question = {
+      id: `custom-${questions.length + 1}`,
+      text: newQuestionText,
+      type: newQuestionType,
+    };
+
+    if (newQuestionType === 'multiple-choice') {
+      const validOptions = options.map(o => o.trim()).filter(o => o !== '');
+      if (validOptions.length < 2) {
+        // Here you might want to show a toast message
+        return;
+      }
+      questionToAdd.options = validOptions;
+    }
+
+    setQuestions([...questions, questionToAdd]);
+    setNewQuestionText('');
+    setNewQuestionType('multiple-choice');
+    setOptions(['', '']);
+  };
+
+  const addSuggestedQuestion = (question: Question) => {
+    // Ensure suggested questions have unique IDs in the context of this quiz
+    const questionWithUniqueId = { ...question, id: `suggested-${question.id}-${Date.now()}` };
+    setQuestions([...questions, questionWithUniqueId]);
+  }
+
+  const removeQuestion = (index: number) => {
+    setQuestions(questions.filter((_, i) => i !== index));
+  };
+  
+  const handleOptionChange = (index: number, value: string) => {
+    const newOptions = [...options];
+    newOptions[index] = value;
+    setOptions(newOptions);
+  };
+
+  const addOption = () => {
+    setOptions([...options, '']);
+  };
+
+  const removeOption = (index: number) => {
+    if (options.length > 2) {
+      setOptions(options.filter((_, i) => i !== index));
+    }
+  };
+
+  const createAndShareQuiz = () => {
+    if (questions.length === 0) return;
+    const quizData = { questions };
+    const base64Quiz = btoa(JSON.stringify(quizData));
+    const url = `${window.location.origin}/quiz?data=${base64Quiz}`;
+    navigator.clipboard.writeText(url).then(() => {
+      // Here you could show a toast that the link is copied.
+      router.push(`/quiz?data=${base64Quiz}`);
+    });
+  };
+
+  return (
+    <div className="w-full max-w-4xl space-y-8">
+      <Card className="shadow-2xl">
+        <CardHeader>
+          <CardTitle className="text-3xl font-headline flex items-center gap-2">
+            <PlusCircle className="text-primary" />
+            Create Your Quiz
+          </CardTitle>
+          <CardDescription>
+            Add your own questions or choose from our suggestions below.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-4 rounded-lg border p-4">
+            <h3 className="font-semibold">Add a Custom Question</h3>
+            <Textarea
+              placeholder="E.g., How good am I at listening?"
+              value={newQuestionText}
+              onChange={(e) => setNewQuestionText(e.target.value)}
+              className="text-base"
+            />
+            <div className="flex flex-col sm:flex-row gap-4">
+              <Select value={newQuestionType} onValueChange={(value: any) => setNewQuestionType(value)}>
+                <SelectTrigger className="w-full sm:w-[200px]">
+                  <SelectValue placeholder="Question Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="multiple-choice"><ListChecks className="inline-block mr-2 h-4 w-4" />Multiple Choice</SelectItem>
+                  <SelectItem value="sliding-bar"><SlidersHorizontal className="inline-block mr-2 h-4 w-4" />Sliding Bar</SelectItem>
+                </SelectContent>
+              </Select>
+               <Button onClick={addQuestion} className="w-full sm:w-auto">
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Question
+              </Button>
+            </div>
+             {newQuestionType === 'multiple-choice' && (
+              <div className="space-y-2 pt-2">
+                <Label>Options</Label>
+                {options.map((option, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      type="text"
+                      placeholder={`Option ${index + 1}`}
+                      value={option}
+                      onChange={(e) => handleOptionChange(index, e.target.value)}
+                    />
+                    <Button variant="ghost" size="icon" onClick={() => removeOption(index)} disabled={options.length <= 2}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={addOption}>
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add Option
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="font-semibold text-lg flex items-center gap-2">
+              <Wand2 className="text-primary" />
+              Suggested Questions
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {suggestedQuestions.slice(0, 6).map((q) => (
+                <Button key={q.id} variant="outline" className="justify-start h-auto py-2" onClick={() => addSuggestedQuestion(q)}>
+                  <PlusCircle className="h-4 w-4 mr-2 shrink-0"/>
+                  <span className="text-left whitespace-normal">{q.text}</span>
+                </Button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <AnimatePresence>
+        {questions.length > 0 && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Your Quiz Questions ({questions.length})</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {questions.map((q, index) => (
+                  <motion.div
+                    key={q.id}
+                    initial={{ opacity: 0, y: -20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: -50 }}
+                    className="flex items-center justify-between rounded-md border p-3"
+                  >
+                    <div className="flex items-center gap-3">
+                       {q.type === 'multiple-choice' ? <ListChecks className="h-5 w-5 text-muted-foreground" /> : <SlidersHorizontal className="h-5 w-5 text-muted-foreground" />}
+                      <span>{q.text}</span>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => removeQuestion(index)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </motion.div>
+                ))}
+              </CardContent>
+               <CardFooter>
+                  <Button onClick={createAndShareQuiz} size="lg" disabled={questions.length === 0}>
+                    <ClipboardCopy className="mr-2 h-5 w-5" />
+                    Finish & Get Share Link
+                  </Button>
+              </CardFooter>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
