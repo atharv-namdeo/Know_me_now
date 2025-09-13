@@ -13,9 +13,11 @@ import { questions as suggestedQuestions } from '@/lib/questions';
 import { type Question } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
 
 export function CreateQuizForm() {
   const router = useRouter();
+  const { toast } = useToast();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [newQuestionText, setNewQuestionText] = useState('');
   const [newQuestionType, setNewQuestionType] = useState<'multiple-choice' | 'sliding-bar'>('multiple-choice');
@@ -36,7 +38,11 @@ export function CreateQuizForm() {
     if (newQuestionType === 'multiple-choice') {
       const validOptions = options.map(o => o.trim()).filter(o => o !== '');
       if (validOptions.length < 2) {
-        // Here you might want to show a toast message
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Multiple choice questions must have at least 2 options.",
+        });
         return;
       }
       questionToAdd.options = validOptions;
@@ -90,7 +96,11 @@ export function CreateQuizForm() {
       if (editingQuestion.type === 'multiple-choice') {
         const validOptions = (editingQuestion.options ?? []).map(o => o.trim()).filter(o => o !== '');
         if (validOptions.length < 2) {
-          // You can show a toast here
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Multiple choice questions must have at least 2 options.",
+          });
           return;
         }
         editingQuestion.options = validOptions;
@@ -138,12 +148,29 @@ export function CreateQuizForm() {
   };
 
   const createAndShareQuiz = () => {
-    if (questions.length === 0) return;
+    if (questions.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Please add at least one question to your quiz.",
+      });
+      return;
+    }
     const quizData = { questions };
     const base64Quiz = btoa(encodeURIComponent(JSON.stringify(quizData)));
     const url = `${window.location.origin}/quiz?data=${base64Quiz}`;
     navigator.clipboard.writeText(url).then(() => {
-      // Here you could show a toast that the link is copied.
+      toast({
+        title: "Link Copied!",
+        description: "The quiz link has been copied to your clipboard.",
+      });
+      router.push(`/quiz?data=${base64Quiz}`);
+    }, () => {
+       toast({
+        variant: "destructive",
+        title: "Failed to Copy",
+        description: "Could not copy the link. Please copy it manually.",
+      });
       router.push(`/quiz?data=${base64Quiz}`);
     });
   };
@@ -338,3 +365,5 @@ export function CreateQuizForm() {
     </div>
   );
 }
+
+    
